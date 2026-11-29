@@ -1721,6 +1721,7 @@ mod tests {
                 root.to_path_buf(),
             ))
             .unwrap(),
+            material_maps: false,
             panorama: Arc::new(horizon_client::gfx::panorama::Faces::colour([
                 96, 110, 111, 255,
             ])),

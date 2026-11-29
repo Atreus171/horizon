@@ -1022,7 +1022,30 @@ impl HudAtlas {
         defaults: &ResourceSource,
         mod_image: bool,
     ) -> Result<Self> {
-        let mut atlas = Self::pack(root, defaults, WALKED_TEXTURE_FOLDERS, true, mod_image)?;
+        Self::build_over_with_image_and_material_maps(
+            root,
+            defaults,
+            mod_image,
+            crate::sprites::labpbr_maps(),
+        )
+    }
+    /// The atlas above, explicitly choosing whether resource-pack LabPBR maps are read. Resource
+    /// reload workers use this instead of the process default: splitscreen players can load their
+    /// own shader packs concurrently without changing what another player's atlas stages.
+    pub fn build_over_with_image_and_material_maps(
+        root: &ResourceSource,
+        defaults: &ResourceSource,
+        mod_image: bool,
+        material_maps: bool,
+    ) -> Result<Self> {
+        let mut atlas = Self::pack(
+            root,
+            defaults,
+            WALKED_TEXTURE_FOLDERS,
+            true,
+            mod_image,
+            material_maps,
+        )?;
         pack_text::load_shaders(&mut atlas, root, defaults);
         atlas.sprite_modifiers = std::sync::Arc::new(sprite_modifiers::SpriteModifiers::read(
             root,
@@ -1262,6 +1285,7 @@ impl HudAtlas {
         folders: &[&str],
         full: bool,
         mod_image: bool,
+        material_maps: bool,
     ) -> Result<Self> {
         let textures = "assets/minecraft/textures";
         let mut files = Vec::new();
@@ -1379,7 +1403,7 @@ impl HudAtlas {
         }
         // A texture's LabPBR maps, as decoded (width, height, RGBA8), for shader packs.
         type Maps = [Option<(u32, u32, Vec<u8>)>; 2];
-        let read_maps = full && crate::sprites::labpbr_maps();
+        let read_maps = material_maps;
         type Decoded = (
             PackedImage,
             Option<TextureFlags>,

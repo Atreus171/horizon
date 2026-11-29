@@ -2156,6 +2156,7 @@ mod tests {
                     &game.pack.context,
                     false,
                     false,
+                    false,
                     &super::super::Progress::new(),
                 )
                 .is_err()
@@ -2179,6 +2180,7 @@ mod tests {
                 &game.pack.assets,
                 &game.res,
                 &game.pack.context,
+                false,
                 false,
                 false,
                 &super::super::Progress::new(),

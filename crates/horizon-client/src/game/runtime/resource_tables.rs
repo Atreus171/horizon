@@ -131,6 +131,9 @@ impl Resources {
 pub struct UiResources {
     /// The GUI, font, particle, map and skin atlas.
     pub atlas: HudAtlas,
+    /// Whether this generation was staged with resource-pack LabPBR maps. This belongs to the
+    /// generation, not the process: splitscreen players may use different shader packs.
+    pub material_maps: bool,
     /// The title screen's panorama faces.
     pub panorama: Arc<horizon_client::gfx::panorama::Faces>,
     /// The title screen's splashes (`horizon_client::splashes::pool`).
@@ -156,6 +159,7 @@ impl UiResources {
     /// The resolved resource generation, including the base layer and pack filters.
     /// Its splash pool is empty until `with_splashes`.
     pub fn load(root: &horizon_assets::resource_source::ResourceSource) -> Result<Self> {
+        let material_maps = horizon_client::sprites::labpbr_maps();
         // The title screen waits for both: the panorama's six faces decode
         // beside the atlas.
         std::thread::scope(|scope| {
@@ -166,13 +170,19 @@ impl UiResources {
             });
             let mod_image = mod_image_slot();
             let atlas = startup::time("ui.atlas", || {
-                HudAtlas::build_over_with_image(root, root, mod_image)
+                HudAtlas::build_over_with_image_and_material_maps(
+                    root,
+                    root,
+                    mod_image,
+                    material_maps,
+                )
             });
             let panorama = panorama
                 .join()
                 .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
             Ok(Self {
                 atlas: atlas?,
+                material_maps,
                 panorama: Arc::new(panorama),
                 splashes: Arc::from(""),
             })
@@ -193,6 +203,7 @@ impl UiResources {
     pub fn server(root: &horizon_assets::resource_source::ResourceSource) -> Result<Self> {
         Ok(Self {
             atlas: HudAtlas::fonts(root)?,
+            material_maps: false,
             panorama: Arc::new(horizon_client::gfx::panorama::Faces::colour([0; 4])),
             splashes: Arc::from(""),
         })

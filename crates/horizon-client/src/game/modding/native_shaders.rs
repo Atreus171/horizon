@@ -571,7 +571,7 @@ impl Game<'_> {
         );
         // A refused manifest stops its preceding pack; other failed hot reloads keep it.
         // Only a pack that still runs can retain its preceding material-map demand.
-        let material_maps = !manifest_refused && running && horizon_client::sprites::labpbr_maps();
+        let material_maps = !manifest_refused && running && self.gui.material_maps;
         if manifest_refused {
             if let Some(renderer) = &mut self.renderer {
                 renderer.drop_shader_packs();
@@ -594,7 +594,7 @@ impl Game<'_> {
     }
 
     fn sync_native_material_maps(&mut self, material_maps: bool) {
-        if material_maps != horizon_client::sprites::labpbr_maps() {
+        if material_maps != self.gui.material_maps {
             if let Some(renderer) = &mut self.renderer {
                 renderer.drop_shader_packs();
             }
