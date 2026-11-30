@@ -409,6 +409,9 @@ impl Game<'_> {
             self.pack.context.clone(),
         );
         let (unicode, japanese) = (self.settings.force_unicode, self.settings.japanese_glyphs);
+        // Capture this game's demand before its worker starts. Another splitscreen player's turn
+        // may change the process default while both reloads are staging.
+        let material_maps = horizon_client::sprites::labpbr_maps();
         // The reload's mod listeners register here, on the thread that owns
         // the game, before the staging worker starts: each listener keeps its
         // registering mod for crash attribution.
@@ -430,6 +433,7 @@ impl Game<'_> {
                 &context,
                 unicode,
                 japanese,
+                material_maps,
                 progress,
             )
             .map_err(|e| e.to_string())
@@ -687,6 +691,7 @@ pub(super) fn stage_pack(
     context: &WorkerContext,
     force_unicode: bool,
     japanese: bool,
+    material_maps: bool,
     progress: &super::Progress,
 ) -> horizon_client::Result<StagedPack> {
     let resource_root = startup_root(vanilla_root, selected, server, mod_sources)?;
@@ -711,7 +716,13 @@ pub(super) fn stage_pack(
     // the frame that applies the reload (about 20 ms of it).
     let (render, atlas, panorama, (sounds, ui_metadata, language)) = std::thread::scope(|s| {
         let atlas = super::resource_load::named_scope(s, "pack-assets", || {
-            HudAtlas::build_over_with_image(&source, &source, mod_image).map_err(|e| e.to_string())
+            HudAtlas::build_over_with_image_and_material_maps(
+                &source,
+                &source,
+                mod_image,
+                material_maps,
+            )
+            .map_err(|e| e.to_string())
         });
         let panorama = super::resource_load::named_scope(s, "pack-assets", || {
             horizon_client::gfx::panorama::Faces::load(&source, &source)
@@ -738,6 +749,7 @@ pub(super) fn stage_pack(
     atlas.font.japanese = japanese;
     let gui = UiResources {
         atlas,
+        material_maps,
         panorama: Arc::new(panorama.unwrap_or_else(|p| std::panic::resume_unwind(p))),
         // `Game::apply_staged_pack` fills it with the client's setting.
         splashes: Arc::from(""),

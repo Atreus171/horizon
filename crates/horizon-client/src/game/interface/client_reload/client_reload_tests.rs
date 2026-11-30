@@ -806,6 +806,7 @@ fn refused_client_context_keeps_pack_and_listeners() {
             &game.pack.context,
             game.settings.force_unicode,
             game.settings.japanese_glyphs,
+            game.gui.material_maps,
             &Progress::new(),
         )
         .unwrap();

@@ -32,6 +32,7 @@ pub(super) fn show(looked_in: &std::path::Path, settings: &Settings) -> Result<(
             atlas: HudAtlas::build(&horizon_assets::resource_source::ResourceSource::directory(
                 looked_in.to_path_buf(),
             ))?,
+            material_maps: false,
             panorama: Arc::new(horizon_client::gfx::panorama::Faces::colour([0; 4])),
             splashes: Arc::from(""),
         },

@@ -17,7 +17,7 @@ fn a_32x_pack_texture_keeps_the_default_sprite_size() {
     .into_iter()
     .collect();
     let root = ResourceSource::layered(overlay, defaults.clone());
-    let atlas = HudAtlas::pack(&root, &defaults, &["item"], false, false).unwrap();
+    let atlas = HudAtlas::pack(&root, &defaults, &["item"], false, false, false).unwrap();
     let rect = atlas.sprites["item/test"];
     let (tw, th) = rect.texels((atlas.width, atlas.height));
     assert_eq!(
@@ -47,13 +47,24 @@ fn a_pack_over_its_own_defaults_keeps_the_default_sprite_size() {
     .into_iter()
     .collect();
     let root = ResourceSource::layered(overlay, base);
-    let atlas = HudAtlas::pack(&root, &root, &["item"], false, false).unwrap();
+    let atlas = HudAtlas::pack(&root, &root, &["item"], false, false, false).unwrap();
     let rect = atlas.sprites["item/test"];
     assert_eq!(
         (rect.w, rect.h),
         (16, 16),
         "the sprite's logical size must be the layer the pack resolved over"
     );
+}
+
+/// An atlas build's material-map choice is an input of that build, not process state. Two
+/// splitscreen resource workers can therefore stage opposite choices at the same time.
+#[test]
+fn concurrent_players_choose_material_maps_per_atlas() {
+    let root = index(vec![("item/test", 16), ("item/test_n", 16)]);
+    let without = HudAtlas::pack(&root, &root, &["item"], false, false, false).unwrap();
+    let with = HudAtlas::pack(&root, &root, &["item"], false, false, true).unwrap();
+    assert!(without.material_maps.iter().all(Option::is_none));
+    assert!(with.material_maps.iter().any(Option::is_some));
 }
 
 /// A pack whose sprites only fit once the atlas halves them toward their

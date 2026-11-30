@@ -503,6 +503,7 @@ fn a_mods_pack_is_on_the_screen_and_applies_through_client_reload() {
                 &game.worker_context(),
                 false,
                 false,
+                false,
                 &crate::game::Progress::new(),
             )
             .unwrap();
@@ -537,6 +538,7 @@ fn a_mods_pack_is_on_the_screen_and_applies_through_client_reload() {
                     &game.pack.assets,
                     &game.res,
                     &game.worker_context(),
+                    false,
                     false,
                     false,
                     &crate::game::Progress::new(),

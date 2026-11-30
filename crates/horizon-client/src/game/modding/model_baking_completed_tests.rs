@@ -264,6 +264,7 @@ fn a_failed_reload_fires_no_model_baking_completed() {
                 &game.pack.context,
                 game.settings.force_unicode,
                 game.settings.japanese_glyphs,
+                game.gui.material_maps,
                 &Progress::new(),
             )
             .unwrap();
