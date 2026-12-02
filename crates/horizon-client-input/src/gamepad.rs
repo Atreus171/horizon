@@ -1678,16 +1678,22 @@ impl Rumble {
     /// The pulse, or `None` when it is too faint to feel.
     pub fn pulse(self) -> Option<Pulse> {
         match self {
+            // Both grips carry a hit: Android's heavier motor answers the strong level and its
+            // lighter one the weak level, so leaving either near zero made a hit feel like it
+            // came from one side only.
             Rumble::Hurt(amount) if amount > 0.0 => Some(Pulse {
-                strong: (0.2 + 0.06 * amount).min(0.8),
-                weak: 0.3,
-                millis: (150.0 + 20.0 * amount).min(400.0) as u32,
+                strong: (0.55 + 0.05 * amount).min(0.8),
+                weak: (0.45 + 0.05 * amount).min(0.7),
+                millis: (200.0 + 20.0 * amount).min(450.0) as u32,
             }),
             Rumble::Hurt(_) => None,
+            // A broken block used to send zero to the heavy motor and 25% for 60 ms to the
+            // light one: on a phone that is one faint motor, easy to miss or to read as random.
+            // Hold both grips at a level they answer, long enough to spin up.
             Rumble::BlockBroken => Some(Pulse {
-                strong: 0.0,
-                weak: 0.25,
-                millis: 60,
+                strong: 0.7,
+                weak: 0.65,
+                millis: 250,
             }),
             Rumble::Explosion { distance, radius } => {
                 // Felt up to four times the blast radius, fading with distance.
@@ -1722,7 +1728,7 @@ impl Rumble {
             millis,
         };
         match self {
-            Rumble::BlockBroken => vec![Pulse { millis: 35, ..p }],
+            Rumble::BlockBroken => vec![p],
             Rumble::RadialSlot
             | Rumble::RadialPage
             | Rumble::RadialWrap
@@ -2702,7 +2708,10 @@ bind_key.hotbar.2:north
             .pulse(),
             None
         );
-        assert_eq!(Rumble::BlockBroken.pulse().unwrap().strong, 0.0);
+        // A broken block drives both grips: one faint motor read as random on a phone.
+        let broken = Rumble::BlockBroken.pulse().unwrap();
+        assert!(broken.strong >= 0.6 && broken.weak >= 0.6, "{broken:?}");
+        assert_eq!(broken.millis, 250);
         // Shapes open at the pulse's strength and fade; nothing for what isn't felt.
         for rumble in [
             Rumble::Hurt(4.0),
@@ -2721,7 +2730,10 @@ bind_key.hotbar.2:north
             Rumble::Totem.shape().iter().map(|s| s.millis).sum::<u32>(),
             500
         );
-        assert_eq!(Rumble::BlockBroken.shape()[0].millis, 35);
+        assert_eq!(
+            Rumble::BlockBroken.shape()[0].millis,
+            Rumble::BlockBroken.pulse().unwrap().millis
+        );
         assert!(Rumble::Hurt(0.0).shape().is_empty());
     }
 

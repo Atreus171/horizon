@@ -910,7 +910,7 @@ documents (none of it measured on Horizon's pad yet):
 
 Each event plays a short shape rather than one flat block: a hit opens at
 full strength for 50 ms and dies away in two steps, an explosion rolls on for
-half a second, a totem swells, a broken block is a 35 ms tick. Over HID they
+half a second, a totem swells, a broken block is a 250 ms tick. Over HID they
 drive the motors' emulation (the compatible-vibration bytes). Measured on the
 pad, that emulation has inertia: after a full-strength step it takes about
 half a second to settle, so short shapes blur.
