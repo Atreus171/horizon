@@ -2922,7 +2922,7 @@ bind_key.hotbar.2:north
     fn the_trigger_motors_buzz_where_the_action_is() {
         // The broken block is felt in each grip and in each trigger.
         let broken = Rumble::BlockBroken.pulse().unwrap();
-        assert_eq!(broken.triggers, [0.35, 0.35]);
+        assert_eq!(broken.triggers, [0.45, 0.45]);
         assert!(broken.strong > 0.0 && broken.weak > 0.0);
         // A blast and a totem are felt in both.
         let blast = Rumble::Explosion {
