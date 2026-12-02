@@ -1702,15 +1702,15 @@ impl Rumble {
             }),
             Rumble::Hurt(_) => None,
             // Attack is the right trigger by default, but both thumbs are on the pad: the broken
-            // block buzzes all four motors. The grips use the level and length a hit's first step
-            // proved felt (0.7 / 0.6 for 120 ms): 35% for 100 ms sat below what the grip motors
-            // answer, so only the triggers buzzed. The triggers stay at 35%, where they are light
-            // and answer at once. One fixed level, so every block feels the same.
+            // block buzzes all four motors. A wired Xbox pad proved that 120 ms can end while its
+            // grips are still spinning up, making identical writes feel random. Hold one fixed,
+            // moderate level for 250 ms so every motor reaches a perceptible speed and every block
+            // feels the same.
             Rumble::BlockBroken => Some(Pulse {
-                strong: 0.6,
-                weak: 0.6,
-                triggers: [0.35, 0.35],
-                millis: 120,
+                strong: 0.7,
+                weak: 0.65,
+                triggers: [0.45, 0.45],
+                millis: 250,
             }),
             Rumble::Explosion { distance, radius } => {
                 // Felt up to four times the blast radius, fading with distance.
@@ -2836,10 +2836,10 @@ bind_key.hotbar.2:north
             None
         );
         let broken = Rumble::BlockBroken.pulse().unwrap();
-        // One fixed level: the grips at a level a hit is felt at, the triggers at 35%.
+        // One fixed level, long enough for the grips to spin up.
         assert_eq!(
             (broken.strong, broken.weak, broken.triggers, broken.millis),
-            (0.6, 0.6, [0.35, 0.35], 120)
+            (0.7, 0.65, [0.45, 0.45], 250)
         );
         // Shapes open at the pulse's strength and fade; nothing for what isn't felt.
         for rumble in [

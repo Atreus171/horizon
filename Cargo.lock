@@ -2111,6 +2111,7 @@ version = "0.1.0"
 dependencies = [
  "cpal",
  "hidapi",
+ "libloading",
  "log",
  "windows 0.62.2",
 ]

@@ -255,11 +255,11 @@ fn play_pulse(
     }
 }
 
-/// The steps an Xbox One pad's own output plays: all four motors, with the triggers zeroed when
-/// the player turned Impulse Triggers off. A hit holds one flat step at the pulse's level: its
-/// shape's fade dropped the handles to levels the grip motors do not answer, so a hit played in
-/// the triggers alone. A flat step gives the handles the whole pulse to spin up. The player's two
-/// strengths scale the handles and the triggers apart.
+/// The steps an Xbox One pad's own output plays, with the triggers zeroed when the player turned
+/// Impulse Triggers off. A broken block or hit starts its handles 150 ms before adding the
+/// triggers: on a wired pad, starting all four together made the immediate trigger motors mask
+/// the slower grips. The handles stay on when the triggers enter. The player's two strengths
+/// scale the handles and the triggers apart.
 fn xbox_steps(
     rumble: Rumble,
     impulse: bool,
@@ -273,14 +273,21 @@ fn xbox_steps(
             [0.0; 2]
         }
     };
-    if let Rumble::Hurt(_) = rumble
+    if matches!(rumble, Rumble::Hurt(_) | Rumble::BlockBroken)
         && let Some(p) = rumble.pulse()
     {
         let p = p.scaled(vibration, impulse_strength);
-        return vec![(
-            xbox::Motors::levels(p.strong, p.weak, triggers(p)),
-            Duration::from_millis(u64::from(p.millis)),
-        )];
+        let lead = p.millis.min(150);
+        let handles = xbox::Motors::levels(p.strong, p.weak, [0.0; 2]);
+        let all = xbox::Motors::levels(p.strong, p.weak, triggers(p));
+        let mut steps = vec![(handles, Duration::from_millis(u64::from(lead)))];
+        if p.millis > lead {
+            steps.push((
+                all,
+                Duration::from_millis(u64::from(p.millis - lead)),
+            ));
+        }
+        return steps;
     }
     rumble
         .shape()
@@ -1231,49 +1238,46 @@ mod direct_output_tests {
     #[test]
     fn the_trigger_motors_follow_the_pulse_unless_turned_off() {
         let on = xbox_steps(Rumble::BlockBroken, true, 1.0, 1.0);
-        // One fixed level: the grips at the level a hit is felt at, the triggers at 35%.
-        assert_eq!(on[0].0.left_trigger, 89);
-        assert_eq!(on[0].0.right_trigger, 89);
-        assert_eq!(on[0].0.strong, 153);
-        assert_eq!(on[0].0.weak, 153);
+        assert_eq!([on[0].0.left_trigger, on[0].0.right_trigger], [0, 0]);
+        assert_eq!([on[0].0.strong, on[0].0.weak], [179, 166]);
+        assert_eq!([on[1].0.left_trigger, on[1].0.right_trigger], [115, 115]);
+        assert_eq!([on[1].0.strong, on[1].0.weak], [179, 166]);
         let off = xbox_steps(Rumble::BlockBroken, false, 1.0, 1.0);
-        assert_eq!([off[0].0.left_trigger, off[0].0.right_trigger], [0, 0]);
-        assert_eq!([off[0].0.strong, off[0].0.weak], [153, 153]);
+        assert!(off.iter().all(|(motors, _)| {
+            [motors.left_trigger, motors.right_trigger] == [0, 0]
+        }));
+        assert_eq!([off[0].0.strong, off[0].0.weak], [179, 166]);
     }
 
     #[test]
     fn the_strengths_scale_the_grips_and_the_triggers_apart() {
         let full = xbox_steps(Rumble::BlockBroken, true, 1.0, 1.0);
-        // Half the handles, a quarter of the triggers, each squared (Pulse::scaled): 60% of 255
-        // becomes 15% (38), and 35% becomes 2.19% (6).
+        // Half the handles, a quarter of the triggers, each squared (Pulse::scaled).
         let half = xbox_steps(Rumble::BlockBroken, true, 0.5, 0.25);
-        assert_eq!([half[0].0.strong, half[0].0.weak], [38, 38]);
-        assert_eq!([half[0].0.left_trigger, half[0].0.right_trigger], [6, 6]);
+        assert_eq!([half[0].0.strong, half[0].0.weak], [45, 41]);
+        assert_eq!([half[1].0.left_trigger, half[1].0.right_trigger], [7, 7]);
         // The pulse's length is its own, whatever the strengths.
-        assert_eq!(half[0].1, full[0].1);
-        // Zero on a strength stops that pair of motors.
-        let quiet = xbox_steps(Rumble::BlockBroken, true, 0.0, 0.0)[0].0;
         assert_eq!(
-            [
-                quiet.strong,
-                quiet.weak,
-                quiet.left_trigger,
-                quiet.right_trigger
-            ],
-            [0, 0, 0, 0]
+            half.iter().map(|step| step.1).sum::<Duration>(),
+            full.iter().map(|step| step.1).sum::<Duration>()
         );
+        // Zero on a strength stops that pair of motors.
+        let quiet = xbox_steps(Rumble::BlockBroken, true, 0.0, 0.0);
+        assert!(quiet.iter().all(|(motors, _)| *motors == xbox::Motors::STOP));
     }
 
     #[test]
     fn a_hit_drives_all_four_motors_hard() {
-        // One flat step for the whole pulse: the shaped fade dropped the handles below what
-        // the grip motors answer, so a hit played in the triggers alone.
         let steps = xbox_steps(Rumble::Hurt(4.0), true, 1.0, 1.0);
-        assert_eq!(steps.len(), 1);
-        let (motors, length) = steps[0];
-        assert_eq!(length, Duration::from_millis(280));
-        assert!(motors.strong >= 178, "the heavy handle: {}", motors.strong);
-        assert!(motors.weak >= 153, "the light handle: {}", motors.weak);
-        assert_eq!([motors.left_trigger, motors.right_trigger], [166, 166]);
+        assert_eq!(steps.len(), 2);
+        assert_eq!(steps[0].1, Duration::from_millis(150));
+        assert_eq!(steps[1].1, Duration::from_millis(130));
+        assert_eq!([steps[0].0.left_trigger, steps[0].0.right_trigger], [0, 0]);
+        assert!(steps[1].0.strong >= 178);
+        assert!(steps[1].0.weak >= 153);
+        assert_eq!(
+            [steps[1].0.left_trigger, steps[1].0.right_trigger],
+            [166, 166]
+        );
     }
 }
