@@ -1123,7 +1123,10 @@ ids.
   broken block's tick keeps the grips at 70%/65% for 250 ms and adds the
   triggers at 45% after the first 150 ms, so the grips have time to spin up
   before the faster trigger motors enter. A hit gives its grips a 220 ms lead
-  (the handles 82–100%/78–95%, the triggers 65%, 350–600 ms). A split is
+  (both handles 100%, the triggers 65%, 350–600 ms). Turning Impulse Triggers
+  off uses the controller driver's native grip-only force feedback instead of a
+  four-channel Windows state with two zero trigger channels; three tested Xbox
+  pads made that four-channel grip output much weaker. A split is
   lighter and shorter: 55% in the grips, 30% in the triggers, 90 ms. Those are
   the pulses' own levels: the two strengths scale them, squared as "Rumble"
   explains, before any report is built. **Impulse Triggers** (`impulseTriggers:`,

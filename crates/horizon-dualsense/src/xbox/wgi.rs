@@ -254,9 +254,7 @@ impl GameInputPad {
             unsafe { std::mem::transmute(vtable_entry(input.0, 9)) };
         let mut selection = DeviceSelection {
             target,
-            matching_seen: 0,
-            device: None,
-            wireless: false,
+            candidates: Vec::new(),
         };
         let mut token = 0;
         // SAFETY: `input` is live, blocking enumeration keeps `selection` valid through every
@@ -291,16 +289,35 @@ impl GameInputPad {
                 return None;
             }
         }
-        let Some(device) = selection.device else {
+        // Blocking enumeration has no useful ordering guarantee. Prefer the wired instance
+        // explicitly: an Xbox pad connected by cable may still have its paired wireless instance
+        // present, and attaching the wired WGI gamepad to that first callback sent the four-motor
+        // state to the wrong link.
+        selection
+            .candidates
+            .sort_by_key(|candidate| candidate.wireless);
+        let rank = if target == Target::ANY {
+            0
+        } else {
+            target.index
+        };
+        let index = (rank < selection.candidates.len())
+            .then_some(rank)
+            .or_else(|| (!selection.candidates.is_empty()).then_some(0));
+        let Some(index) = index else {
             gameinput_log(format_args!(
                 "blocking enumeration found no matching connected gamepad"
             ));
             return None;
         };
+        let candidate = selection.candidates.remove(index);
+        let device = candidate.device;
+        let wireless = candidate.wireless;
         static OPENED: AtomicBool = AtomicBool::new(false);
         if !OPENED.swap(true, Ordering::Relaxed) {
             gameinput_log(format_args!(
-                "opened the selected controller's four rumble motors"
+                "opened the selected controller's four rumble motors over {}",
+                if wireless { "wireless" } else { "cable" }
             ));
         }
         Some(GameInputPad {
@@ -309,7 +326,7 @@ impl GameInputPad {
                 _input: input,
                 _library: library,
             }),
-            wireless: selection.wireless,
+            wireless,
         })
     }
 
@@ -330,8 +347,11 @@ type GameInputDeviceCallback =
 
 struct DeviceSelection {
     target: Target,
-    matching_seen: usize,
-    device: Option<GameInputPtr>,
+    candidates: Vec<GameInputCandidate>,
+}
+
+struct GameInputCandidate {
+    device: GameInputPtr,
     wireless: bool,
 }
 
@@ -362,27 +382,22 @@ unsafe extern "system" fn select_gameinput_device(
     } else {
         selection.target.matches(info.vendor_id, info.product_id)
     };
-    if !matches || selection.device.is_some() {
+    if !matches {
         return;
     }
-    let desired = if selection.target == Target::ANY {
-        0
-    } else {
-        selection.target.index
-    };
-    if selection.matching_seen == desired {
-        // SAFETY: `device` is borrowed and live for this callback.
-        selection.device = Some(unsafe { GameInputPtr::add_ref(device) });
-        selection.wireless = current_status & 0x0000_0080 != 0;
-    }
-    selection.matching_seen += 1;
+    // Keep every match until blocking enumeration finishes, then choose wired before wireless.
+    // SAFETY: `device` is borrowed and live for this callback.
+    selection.candidates.push(GameInputCandidate {
+        device: unsafe { GameInputPtr::add_ref(device) },
+        wireless: current_status & 0x0000_0080 != 0,
+    });
 }
 
 /// Diagnostic for the opt-in controller log. `eprintln!` also makes the standalone Xbox example
 /// useful without installing a logger.
 fn gameinput_log(message: std::fmt::Arguments<'_>) {
     if std::env::var_os("HORIZON_CONTROLLER_LOG").is_some() {
-        eprintln!("Horizon: GameInput: {message}");
+        log::info!("Horizon: GameInput: {message}");
     }
 }
 

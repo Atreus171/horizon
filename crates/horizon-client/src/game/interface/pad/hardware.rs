@@ -276,7 +276,16 @@ fn xbox_steps(
     if matches!(rumble, Rumble::Hurt(_) | Rumble::BlockBroken)
         && let Some(p) = rumble.pulse()
     {
-        let p = p.scaled(vibration, impulse_strength);
+        let mut p = p.scaled(vibration, impulse_strength);
+        if !impulse {
+            // Turning the trigger motors off must not make the whole event faint. Give both
+            // handles the maximum selected by the main vibration-strength slider; at 100% this
+            // is the pad's full grip output, while lower player settings keep their squared
+            // response curve.
+            let handles = vibration.clamp(0.0, 1.0).powi(2);
+            p.strong = p.strong.max(handles);
+            p.weak = p.weak.max(handles);
+        }
         let lead = p.millis.min(if matches!(rumble, Rumble::Hurt(_)) {
             220
         } else {
@@ -604,6 +613,16 @@ impl PadRouter {
             if !pulses.is_empty()
                 && let Some(gilrs) = self.gilrs.as_mut()
             {
+                self.rumbles
+                    .extend(pulses.into_iter().filter_map(|p| play_pulse(gilrs, id, p)));
+            }
+            return;
+        }
+        // With impulse motors disabled, use gilrs' native force-feedback path for the grips.
+        // Sending a four-channel Windows state with two channels zero produced much weaker
+        // handles across several Xbox pads than their normal grip-only driver path.
+        if !impulse {
+            if let Some(gilrs) = self.gilrs.as_mut() {
                 self.rumbles
                     .extend(pulses.into_iter().filter_map(|p| play_pulse(gilrs, id, p)));
             }
@@ -1070,12 +1089,16 @@ impl Game<'_> {
             output.rumble(steps.collect());
             return;
         }
-        if let Some(output) = self.pad_xbox_output() {
+        if let Some(output) = self
+            .pad_xbox_output()
+            .filter(|_| self.settings.controller.impulse_triggers)
+        {
             // All four motors go through the pad's own output. The trigger motors have no other
             // path, and the handles ride along so the same pulse can't be cut: gilrs' force
-            // feedback (Windows.Gaming.Input on Windows) always sets the triggers to zero, so a
-            // handles-only pulse on that path would stop a trigger mid-vibration. A DualShock 4
-            // drops the trigger levels: it has no trigger motors.
+            // feedback may overwrite its state, so one four-channel path owns a pulse while
+            // impulse triggers are enabled. With them disabled, the code falls through to
+            // gilrs' native, stronger grip-only path. A DualShock 4 drops trigger levels: it has
+            // no trigger motors.
             describe("pad report");
             output.rumble(xbox_steps(
                 rumble,
@@ -1250,7 +1273,7 @@ mod direct_output_tests {
         assert!(off.iter().all(|(motors, _)| {
             [motors.left_trigger, motors.right_trigger] == [0, 0]
         }));
-        assert_eq!([off[0].0.strong, off[0].0.weak], [179, 166]);
+        assert_eq!([off[0].0.strong, off[0].0.weak], [255, 255]);
     }
 
     #[test]
@@ -1277,8 +1300,7 @@ mod direct_output_tests {
         assert_eq!(steps[0].1, Duration::from_millis(220));
         assert_eq!(steps[1].1, Duration::from_millis(210));
         assert_eq!([steps[0].0.left_trigger, steps[0].0.right_trigger], [0, 0]);
-        assert!(steps[1].0.strong >= 234);
-        assert!(steps[1].0.weak >= 224);
+        assert_eq!([steps[1].0.strong, steps[1].0.weak], [255, 255]);
         assert_eq!(
             [steps[1].0.left_trigger, steps[1].0.right_trigger],
             [166, 166]
