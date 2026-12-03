@@ -1634,6 +1634,7 @@ impl From<crate::input_source::Feedback> for Rumble {
     fn from(event: crate::input_source::Feedback) -> Self {
         use crate::input_source::Feedback;
         match event {
+            Feedback::Hurt(amount) => Rumble::Hurt(amount),
             Feedback::BlockBroken => Rumble::BlockBroken,
             Feedback::Explosion { distance, radius } => Rumble::Explosion { distance, radius },
             Feedback::Totem => Rumble::Totem,

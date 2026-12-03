@@ -92,12 +92,20 @@ impl Game<'_> {
         let Some((health, food, saturation)) = self.remote.as_ref().map(|r| r.health) else {
             return;
         };
+        let damage = self
+            .player
+            .as_ref()
+            .map(|p| p.health.health() - health)
+            .filter(|damage| *damage > 0.0);
         if let Some(p) = self.player.as_mut() {
             if (p.health.health() - health).abs() > f32::EPSILON {
                 let _ = p.set_health(health.max(0.0), false);
             }
             p.health.food.food = food;
             p.health.food.saturation = saturation;
+        }
+        if let Some(damage) = damage {
+            self.input_feedback(horizon_client::input_source::Feedback::Hurt(damage));
         }
     }
     /// `ServerPlayer.dismountTo` lands a rider at the ghast's own (x, maxY, z)
