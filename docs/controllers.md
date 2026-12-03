@@ -924,8 +924,8 @@ second, a totem swells, a broken block is a 250 ms tick, a split a 90 ms one.
 Over HID they drive the motors' emulation (the compatible-vibration bytes).
 Measured on the pad, that emulation has inertia: after a full-strength step it
 takes about half a second to settle, so short shapes blur. The Xbox output
-(below) starts a hit or broken block in the handles, then adds the triggers
-after 150 ms without stopping the handles. Its shaped fade had dropped the
+(below) starts a broken block in the handles, then adds the triggers after
+150 ms without stopping the handles; a hit gives the grips 220 ms. Its shaped fade had dropped the
 handle motors below what they answer, while starting all four together let the
 immediate trigger motors mask the slower handles. A split remains one step on
 either path.
@@ -1122,8 +1122,8 @@ ids.
   both (the handles carry it too), and the radial menu's ticks neither. The
   broken block's tick keeps the grips at 70%/65% for 250 ms and adds the
   triggers at 45% after the first 150 ms, so the grips have time to spin up
-  before the faster trigger motors enter. A hit uses the same lead (the handles
-  70–90%, the triggers 65%, 200–450 ms). A split is
+  before the faster trigger motors enter. A hit gives its grips a 220 ms lead
+  (the handles 82–100%/78–95%, the triggers 65%, 350–600 ms). A split is
   lighter and shorter: 55% in the grips, 30% in the triggers, 90 ms. Those are
   the pulses' own levels: the two strengths scale them, squared as "Rumble"
   explains, before any report is built. **Impulse Triggers** (`impulseTriggers:`,

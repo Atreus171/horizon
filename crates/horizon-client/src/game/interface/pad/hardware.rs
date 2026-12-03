@@ -256,10 +256,10 @@ fn play_pulse(
 }
 
 /// The steps an Xbox One pad's own output plays, with the triggers zeroed when the player turned
-/// Impulse Triggers off. A broken block or hit starts its handles 150 ms before adding the
-/// triggers: on a wired pad, starting all four together made the immediate trigger motors mask
-/// the slower grips. The handles stay on when the triggers enter. The player's two strengths
-/// scale the handles and the triggers apart.
+/// Impulse Triggers off. A broken block starts its handles 150 ms before adding the triggers; a
+/// hit gives its weaker-feeling grips 220 ms. On a wired pad, starting all four together made the
+/// immediate trigger motors mask the slower grips. The handles stay on when the triggers enter.
+/// The player's two strengths scale the handles and the triggers apart.
 fn xbox_steps(
     rumble: Rumble,
     impulse: bool,
@@ -277,7 +277,11 @@ fn xbox_steps(
         && let Some(p) = rumble.pulse()
     {
         let p = p.scaled(vibration, impulse_strength);
-        let lead = p.millis.min(150);
+        let lead = p.millis.min(if matches!(rumble, Rumble::Hurt(_)) {
+            220
+        } else {
+            150
+        });
         let handles = xbox::Motors::levels(p.strong, p.weak, [0.0; 2]);
         let all = xbox::Motors::levels(p.strong, p.weak, triggers(p));
         let mut steps = vec![(handles, Duration::from_millis(u64::from(lead)))];
@@ -1270,11 +1274,11 @@ mod direct_output_tests {
     fn a_hit_drives_all_four_motors_hard() {
         let steps = xbox_steps(Rumble::Hurt(4.0), true, 1.0, 1.0);
         assert_eq!(steps.len(), 2);
-        assert_eq!(steps[0].1, Duration::from_millis(150));
-        assert_eq!(steps[1].1, Duration::from_millis(130));
+        assert_eq!(steps[0].1, Duration::from_millis(220));
+        assert_eq!(steps[1].1, Duration::from_millis(210));
         assert_eq!([steps[0].0.left_trigger, steps[0].0.right_trigger], [0, 0]);
-        assert!(steps[1].0.strong >= 178);
-        assert!(steps[1].0.weak >= 153);
+        assert!(steps[1].0.strong >= 234);
+        assert!(steps[1].0.weak >= 224);
         assert_eq!(
             [steps[1].0.left_trigger, steps[1].0.right_trigger],
             [166, 166]

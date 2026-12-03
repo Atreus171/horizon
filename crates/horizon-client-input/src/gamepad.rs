@@ -1696,10 +1696,10 @@ impl Rumble {
             Rumble::Hurt(amount) if amount > 0.0 => Some(Pulse {
                 // A hit is felt everywhere the pad can buzz: both handles and both trigger
                 // motors together. The handles lead, so the trigger motors can't mask them.
-                strong: (0.7 + 0.03 * amount).min(0.9),
-                weak: (0.6 + 0.03 * amount).min(0.8),
+                strong: (0.82 + 0.025 * amount).min(1.0),
+                weak: (0.78 + 0.025 * amount).min(0.95),
                 triggers: [0.65, 0.65],
-                millis: (200.0 + 20.0 * amount).min(450.0) as u32,
+                millis: (350.0 + 20.0 * amount).min(600.0) as u32,
             }),
             Rumble::Hurt(_) => None,
             // Attack is the right trigger by default, but both thumbs are on the pad: the broken
@@ -2813,7 +2813,7 @@ bind_key.hotbar.2:north
         let small = Rumble::Hurt(1.0).pulse().unwrap();
         let big = Rumble::Hurt(10.0).pulse().unwrap();
         assert!(big.strong > small.strong && big.millis > small.millis);
-        assert!(Rumble::Hurt(100.0).pulse().unwrap().strong <= 0.9);
+        assert!(Rumble::Hurt(100.0).pulse().unwrap().strong <= 1.0);
         assert_eq!(Rumble::Hurt(0.0).pulse(), None);
         let near = Rumble::Explosion {
             distance: 2.0,
