@@ -8,8 +8,9 @@ use crate::hud::{HudAtlas, HudBatch, rgba};
 use crate::pad_cursor;
 
 /// The art's height as drawn, in GUI pixels. Its texture is twice that, so it maps pixel for pixel
-/// at GUI scale 2 and to whole pixels at 4.
-const DRAWN_HEIGHT: f32 = 16.0;
+/// at GUI scale 2 and to whole pixels at 4; at scale 1 the atlas packs a copy already filtered to
+/// the size it shows there (`HudAtlas::at_scale_one`), which [`draw_tinted`] prefers.
+pub const DRAWN_HEIGHT: f32 = 16.0;
 /// The clear edge the art has all round.
 const MARGIN: f32 = 2.0;
 /// How tall a glyph shows, art or key: the text line and 2 above and below it.
@@ -360,15 +361,23 @@ pub fn draw_tinted(
 ) {
     let [left, top, wide, tall] = rect;
     if let Some(name) = art(atlas, glyph) {
-        batch.sprite_scaled(
-            atlas,
-            name,
-            left - MARGIN,
-            top - MARGIN,
-            wide + 2.0 * MARGIN,
-            tall + 2.0 * MARGIN,
-            tint,
-        );
+        let (x, y) = (left - MARGIN, top - MARGIN);
+        let (w, h) = (wide + 2.0 * MARGIN, tall + 2.0 * MARGIN);
+        // The art's texture is twice the size it shows: sampling it nearest is exact at GUI
+        // scale 2, but halved at 1 it drops the thin strokes of a pack's art, so the copy
+        // the atlas filtered to this size draws the glyph where there is one.
+        let small = atlas.sprites.get(name).copied().and_then(|full| {
+            let (_, texels) = full.texels((atlas.width, atlas.height));
+            if h * batch.scale < texels as f32 {
+                atlas.at_scale_one.get(name).copied()
+            } else {
+                None
+            }
+        });
+        match small {
+            Some(small) => batch.rect_uv(x, y, w, h, small, tint),
+            None => batch.sprite_scaled(atlas, name, x, y, w, h, tint),
+        }
     } else {
         draw_key_label(batch, atlas, glyph.label(), rect, glyph.color(), tint);
     }
@@ -658,6 +667,55 @@ mod tests {
             20.0,
         );
         assert_eq!(quads(&batch), vec![[7.0, 16.0, 31.0, 32.0]]);
+    }
+
+    /// The art's texture is twice the size it shows: at GUI scale 2 that is texel for texel,
+    /// and at scale 1 the atlas's filtered copy keeps the pack art's thin strokes.
+    #[test]
+    fn the_glyph_drawn_below_its_texture_size_uses_the_filtered_copy() {
+        use crate::hud::{GuiScale, Rect};
+
+        let mut atlas = atlas();
+        let name = sprite(Button::South, GlyphStyle::Xbox).unwrap();
+        let full = atlas.sprites[name];
+        let small = Rect {
+            u0: 0.0,
+            v0: 0.0,
+            u1: 0.25,
+            v1: 0.25,
+            w: 16,
+            h: 16,
+        };
+        atlas.at_scale_one.insert(name.to_owned(), small);
+        let mut one = HudBatch::new(
+            [320, 240],
+            GuiScale {
+                requested: 1,
+                unicode: false,
+            },
+        );
+        assert_eq!(one.scale, 1.0);
+        draw(
+            &mut one,
+            &atlas,
+            g(Button::South, GlyphStyle::Xbox),
+            10.0,
+            20.0,
+        );
+        assert_eq!(one.vertices[0].uv, [small.u0, small.v0]);
+        assert_eq!(one.vertices[2].uv, [small.u1, small.v1]);
+        // At scale 2 the quad shows all 32 texels: the art itself, unfiltered.
+        let mut two = HudBatch::scratch([640, 480]);
+        assert_eq!(two.scale, 2.0);
+        draw(
+            &mut two,
+            &atlas,
+            g(Button::South, GlyphStyle::Xbox),
+            10.0,
+            20.0,
+        );
+        assert_eq!(two.vertices[0].uv, [full.u0, full.v0]);
+        assert_eq!(two.vertices[2].uv, [full.u1, full.v1]);
     }
 
     #[test]
